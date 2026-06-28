@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alina's dSAT - Quantitative Icebreaker (Day 6)</title>
+    <style>
+        :root {
+            --bluebook-dark: #1e1e1e;
+            --bluebook-header: #f2f2f2;
+            --bluebook-border: #d2d2d2;
+            --bluebook-blue: #0077c8;
+            --bluebook-light-bg: #fafafa;
+            --success: #28a745;
+            --danger: #dc3545;
+            --warning: #ffc107;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: var(--bluebook-dark); display: flex; justify-content: center; align-items: center; height: 100vh; }
+        .app-container { width: 95vw; height: 90vh; background-color: #fff; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.3); position: relative; }
+        
+        header { background-color: var(--bluebook-header); padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--bluebook-border); font-weight: 600; color: #333; }
+        .timer { font-family: monospace; font-size: 1.2em; background: #e0e0e0; padding: 5px 12px; border-radius: 4px; font-weight: bold; transition: background-color 0.3s; }
+        .timer.urgent { background: var(--danger); color: white; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.8; } 100% { opacity: 1; } }
+        .teacher-link { font-size: 0.85em; color: #777; cursor: pointer; text-decoration: underline; margin-left: 15px; }
+        .teacher-link:hover { color: var(--bluebook-blue); }
+
+        .view-section { display: none; flex: 1; overflow: hidden; }
+        .view-section.active { display: flex; }
+        
+        .split-screen { flex: 1; width: 100%; display: flex;}
+        .left-panel { flex: 1; padding: 40px; border-right: 2px solid var(--bluebook-border); overflow-y: auto; background-color: var(--bluebook-light-bg); }
+        .passage { font-family: Georgia, serif; font-size: 1.15em; line-height: 1.8; color: #222; }
+        .passage table { width: 100%; border-collapse: collapse; margin-top: 15px; margin-bottom: 15px; background: #fff; font-family: sans-serif; font-size: 0.95em; }
+        .passage th, .passage td { border: 1px solid #bbb; padding: 10px; text-align: left; }
+        .passage th { background-color: #e8f4f8; font-weight: bold; }
+
+        .right-panel { flex: 1; padding: 40px; overflow-y: auto; display: flex; flex-direction: column; }
+        .question-text { font-size: 1.15em; font-weight: bold; margin-bottom: 20px; color: #222; }
+        
+        .direction-checker { background-color: #fff3cd; border: 2px dashed #ffc107; padding: 15px; border-radius: 6px; margin-bottom: 25px; }
+        .direction-checker label { font-weight: bold; color: #856404; display: block; margin-bottom: 10px; }
+        .direction-checker select { padding: 8px; font-size: 1em; width: 100%; border-radius: 4px; border: 1px solid #ffc107; }
+        
+        .options-list { list-style: none; display: flex; flex-direction: column; gap: 15px; margin-bottom: 30px; }
+        .option-item { border: 1px solid var(--bluebook-border); border-radius: 6px; padding: 15px; cursor: pointer; transition: all 0.2s ease; display: flex; align-items: flex-start; }
+        .option-item:hover { background-color: #f0f8ff; border-color: var(--bluebook-blue); }
+        .option-item.selected { background-color: #e6f3ff; border: 2px solid var(--bluebook-blue); box-shadow: 0 0 0 1px var(--bluebook-blue); }
+        .letter-circle { width: 28px; height: 28px; border-radius: 50%; border: 1px solid #777; display: flex; justify-content: center; align-items: center; font-weight: bold; margin-right: 15px; flex-shrink: 0; }
+        .option-item.selected .letter-circle { background-color: var(--bluebook-blue); color: white; border-color: var(--bluebook-blue); }
+        .option-content { font-size: 1.05em; line-height: 1.5; color: #333; }
+        
+        .controls { display: flex; justify-content: space-between; margin-top: auto; }
+        button { padding: 10px 25px; font-size: 1em; font-weight: 600; border: none; border-radius: 20px; cursor: pointer; transition: 0.2s; }
+        .btn-submit { background-color: var(--bluebook-blue); color: white; }
+        .btn-submit:hover { background-color: #005f9e; }
+        .btn-next { background-color: #333; color: white; display: none; }
+        .btn-next:hover { background-color: #000; }
+        
+        .feedback { display: none; margin-top: 20px; padding: 20px; border-radius: 6px; font-size: 1.05em; line-height: 1.6; }
+        .feedback.correct { background-color: #d4edda; border-left: 5px solid var(--success); }
+        .feedback.incorrect { background-color: #f8d7da; border-left: 5px solid var(--danger); }
+        .pathology { margin-top: 10px; background: rgba(255,255,255,0.7); padding: 12px; border-radius: 4px; font-size: 0.95em; }
+        
+        .progress-bar { height: 4px; background: var(--bluebook-border); width: 100%;}
+        .progress-fill { height: 100%; background: var(--bluebook-blue); width: 0%; transition: width 0.3s; }
+
+        .center-view { flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 40px; width: 100%; overflow-y: auto; }
+        .code-box { background: #f4f4f4; border: 1px solid #ccc; padding: 15px; margin: 20px 0; border-radius: 5px; word-break: break-all; font-family: monospace; font-size: 1.1em; user-select: all; max-width: 600px;}
+        
+        .teacher-container { width: 90%; max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; padding-bottom: 50px; }
+        textarea { width: 100%; height: 100px; padding: 10px; font-family: monospace; border-radius: 5px; border: 1px solid #ccc; }
+        .attempt-block { background: #fff; border: 2px solid var(--bluebook-border); border-radius: 8px; margin-bottom: 30px; overflow: hidden; }
+        .attempt-header { background: #e8f4f8; padding: 15px 20px; border-bottom: 2px solid var(--bluebook-border); display: flex; justify-content: space-between; font-weight: bold; font-size: 1.1em; }
+        .attempt-header.suspect { background: #fff3cd; color: #856404; }
+        .teacher-container table { width: 100%; border-collapse: collapse; }
+        .teacher-container th, .teacher-container td { border: 1px solid var(--bluebook-border); padding: 10px; text-align: left; font-size: 0.95em; }
+        .teacher-container th { background-color: var(--bluebook-header); }
+        .pass { color: var(--success); font-weight: bold; }
+        .fail { color: var(--danger); font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+    <header>
+        <div id="q-counter">Question 1 of 5</div>
+        <div>
+            Day 6: Quantitative Icebreaker
+            <span class="teacher-link" onclick="openTeacherPortal()">[Teacher Portal]</span>
+        </div>
+        <div class="timer" id="timer-display">08:00</div>
+    </header>
+    
+    <div class="view-section active" id="quiz-view">
+        <div class="split-screen">
+            <div class="left-panel">
+                <div class="passage" id="passage-text">Loading passage...</div>
+            </div>
+            <div class="right-panel">
+                <div class="question-text" id="question-text">Loading question...</div>
+                
+                <div class="direction-checker">
+                    <label>🚨 ALINA'S PRE-THINK CHECK</label>
+                    <select id="direction-dropdown">
+                        <option value="">-- Support (+) or Weaken (-) ? --</option>
+                        <option value="Support">Support (+)</option>
+                        <option value="Weaken">Weaken (-)</option>
+                    </select>
+                </div>
+                
+                <ul class="options-list" id="options-list"></ul>
+                
+                <div class="controls">
+                    <button class="btn-submit" id="submit-btn" onclick="checkAnswer()">Submit Answer</button>
+                    <button class="btn-next" id="next-btn" onclick="nextQuestion()">Next Question ➡️</button>
+                    <button class="btn-submit" id="finish-btn" onclick="finishTest()" style="display:none; background-color: var(--success);">Generate Report</button>
+                </div>
+                
+                <div class="feedback" id="feedback-box"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="view-section center-view" id="completion-view">
+        <h2 id="end-title">🎉 Day 6 Challenge Complete!</h2>
+        <p style="margin-top: 15px; font-size: 1.1em;" id="end-msg">Icebreaker finished. Copy the code below for your teacher's portal.</p>
+        <div class="code-box" id="submission-code">Generating code...</div>
+        <button class="btn-submit" onclick="copyCode()">Copy Code</button>
+    </div>
+
+    <div class="view-section center-view" id="teacher-view" style="align-items: flex-start; text-align: left;">
+        <div class="teacher-container">
+            <h2>👨‍🏫 Teacher Portal: Quantitative Analytics</h2>
+            <p>Paste the student's submission code below to decode their attempt history.</p>
+            <div style="display: flex; gap: 10px;">
+                <textarea id="teacher-code-input" placeholder="Paste Base64 code here..."></textarea>
+            </div>
+            <div style="margin-top: 10px;">
+                <button class="btn-submit" onclick="decodeData()">Decode Report</button>
+                <button class="btn-next" style="display:inline-block; margin-left: 10px;" onclick="returnToQuiz()">Back to Quiz</button>
+                <button class="btn-next" style="display:inline-block; margin-left: 10px; background-color: #dc3545;" onclick="clearStudentHistory()">Clear All Local History</button>
+            </div>
+            
+            <div id="teacher-dashboard" style="display:none; width: 100%; margin-top: 20px;">
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const questions = [
+        {
+            passage: "<b>[Text Data]</b><br>An electronic company launched two identical smartphone models: the 'X-Lite' (priced at $400) and the 'X-Pro' (priced at $800). The marketing team hypothesized that <b>doubling the price</b> for the 'X-Pro' model would severely damage its sales volume because consumers are highly sensitive to price jumps, meaning the <b>'X-Lite' would sell vastly more units</b> than the 'X-Pro'.",
+            question: "Which data point from the first quarter sales report most directly weakens the marketing team's hypothesis?",
+            direction: "Weaken",
+            options: [
+                "The X-Lite generated $4 million in total revenue, while the X-Pro generated $8 million in total revenue.",
+                "Surveys indicated that 65% of consumers felt the X-Pro was overpriced compared to competitors.",
+                "The company sold exactly 10,000 units of the X-Lite and exactly 10,000 units of the X-Pro.",
+                "Production costs for the X-Pro were 30% higher than the production costs for the X-Lite."
+            ],
+            correct: 2,
+            pathology: "<b>Claim:</b> Double price = X-Lite sells vastly more <i>units</i>.<br><b>Trap Analysis:</b> (C) directly breaks the claim by showing units sold were exactly equal (10,000 each). (A) is a Deceptive Half-Truth trap: revenue doesn't equal units sold (10k units * $400 = $4M vs 10k units * $800 = $8M, meaning units were the same, but the student might think 'X-Pro made more money, so it sold more')."
+        },
+        {
+            passage: "<b>[Table Data]</b><br>Researchers measured the resting heart rate of four groups of athletes before and after an 8-week high-altitude training camp. Dr. Rhee hypothesized that <b>only athletes who were naturally born at sea-level (Elevation: 0m)</b> would experience a <b>decrease in their resting heart rate</b> after the camp, while high-altitude natives would show no change.<br><br><table><tr><th>Athlete Group</th><th>Birth Elevation (m)</th><th>Pre-Camp HR (bpm)</th><th>Post-Camp HR (bpm)</th></tr><tr><td>Group A</td><td>0</td><td>68</td><td>62</td></tr><tr><td>Group B</td><td>0</td><td>70</td><td>65</td></tr><tr><td>Group C</td><td>2500</td><td>60</td><td>60</td></tr><tr><td>Group D</td><td>2500</td><td>62</td><td>??</td></tr></table>",
+            question: "Which data point best completes the table to support Dr. Rhee's hypothesis?",
+            direction: "Support",
+            options: [
+                "55",
+                "58",
+                "62",
+                "68"
+            ],
+            correct: 2,
+            pathology: "<b>Claim:</b> Sea-level = Decrease HR. High-altitude = NO CHANGE in HR.<br><b>Trap Analysis:</b> Group D is born at 2500m (high-altitude). The claim says they should show NO CHANGE. Since their Pre-Camp HR was 62, the Post-Camp HR must also be 62. (A) and (B) weaken the claim by showing a decrease."
+        },
+        {
+            passage: "<b>[Text Data]</b><br>A city council implemented a 'Green Roof' subsidy, offering $5,000 to building owners who plant gardens on their roofs. The council hypothesized that this subsidy would specifically encourage <b>small, independent business owners</b> to adopt green roofs, but would be completely ignored by <b>large corporate building owners</b>, who would view $5,000 as insignificant.",
+            question: "Which data point from the program's first year most directly supports the council's hypothesis?",
+            direction: "Support",
+            options: [
+                "The city paid out a total of $250,000 in green roof subsidies across 50 different buildings.",
+                "85% of the subsidy applications were submitted by businesses with fewer than 10 employees, while no applications were received from multinational corporations.",
+                "Large corporate building owners reported spending an average of $20,000 on roof maintenance prior to the subsidy.",
+                "Small business owners who installed green roofs saw a 10% decrease in their summer air conditioning bills."
+            ],
+            correct: 1,
+            pathology: "<b>Claim:</b> Subsidy = encourages small owners + ignored by large corporate owners.<br><b>Trap Analysis:</b> (B) perfectly matches both variables of the equation. (A) is an Irrelevant Variable (total money spent doesn't tell us WHO applied). (D) provides a benefit of green roofs, but doesn't prove the subsidy caused the specific demographic split."
+        },
+        {
+            passage: "<b>[Table Data]</b><br>Agronomists are testing the yield of a new wheat variant (Variant Q) across different soil nitrogen levels. Standard wheat requires 100 kg/ha of nitrogen to achieve maximum yield. The lead scientist hypothesizes that Variant Q is highly efficient and can achieve its <b>maximum yield of 8.0 tons/ha</b> at significantly <b>lower nitrogen levels</b>, but applying <i>excess</i> nitrogen (above 100 kg/ha) actually becomes toxic and <b>reduces</b> Variant Q's yield.<br><br><table><tr><th>Nitrogen Level (kg/ha)</th><th>Standard Wheat Yield (t/ha)</th><th>Variant Q Yield (t/ha)</th></tr><tr><td>50</td><td>4.5</td><td>8.0</td></tr><tr><td>100</td><td>8.0</td><td>8.0</td></tr><tr><td>150</td><td>8.0</td><td>??</td></tr></table>",
+            question: "Which data point best completes the table to support the lead scientist's hypothesis?",
+            direction: "Support",
+            options: [
+                "6.5",
+                "8.0",
+                "9.5",
+                "10.0"
+            ],
+            correct: 0,
+            pathology: "<b>Claim:</b> Variant Q: Max yield at low nitrogen. Excess nitrogen (>100) = REDUCES yield.<br><b>Trap Analysis:</b> At 150 kg/ha (excess), the yield for Variant Q must drop below its 8.0 max. 6.5 (A) is the only option showing a reduction. (C) and (D) show an increase, which is Opposite of Text."
+        },
+        {
+            passage: "<b>[Text & Table Data]</b><br>A streaming service tracks the completion rate of its original series. The content director hypothesizes that a show's completion rate (percentage of viewers who watch every episode) is strictly tied to <b>episode length</b>, arguing that shows with episodes <b>under 30 minutes</b> always have higher completion rates than shows with episodes <b>over 45 minutes</b>, regardless of the show's genre.<br><br><table><tr><th>Series Title</th><th>Genre</th><th>Avg. Episode Length</th><th>Completion Rate</th></tr><tr><td>Space Rangers</td><td>Sci-Fi</td><td>22 mins</td><td>78%</td></tr><tr><td>The Crown's Shadow</td><td>Drama</td><td>55 mins</td><td>45%</td></tr><tr><td>Laugh Track</td><td>Comedy</td><td>25 mins</td><td>82%</td></tr><tr><td>Dark Waters</td><td>Thriller</td><td>50 mins</td><td>??</td></tr></table>",
+            question: "Which data point best completes the table to WEAKEN the content director's hypothesis?",
+            direction: "Weaken",
+            options: [
+                "35%",
+                "42%",
+                "50%",
+                "85%"
+            ],
+            correct: 3,
+            pathology: "<b>Claim:</b> Under 30 mins = ALWAYS higher completion rate than Over 45 mins.<br><b>Trap Analysis:</b> We need to WEAKEN this. The <30min shows have 78% and 82%. To destroy the 'always higher' rule, the 50-min show (Dark Waters) must have a HIGHER completion rate than the <30min shows. Only 85% (D) achieves this."
+        }
+    ];
+
+    let currentQ = 0;
+    let selectedOptionIndex = null;
+    let questionStartTime = 0;
+    let currentAttemptData = []; 
+    
+    let attemptHistory = JSON.parse(localStorage.getItem('alina_day6_history')) || [];
+    let currentAttemptNum = attemptHistory.length + 1;
+
+    let timeLeft = 480; // 8 minutes (1.6 mins per question)
+    let timerInterval;
+
+    const views = document.querySelectorAll('.view-section');
+    const passageEl = document.getElementById('passage-text');
+    const questionEl = document.getElementById('question-text');
+    const optionsListEl = document.getElementById('options-list');
+    const qCounterEl = document.getElementById('q-counter');
+    const progressFill = document.getElementById('progress');
+    const directionDropdown = document.getElementById('direction-dropdown');
+    const submitBtn = document.getElementById('submit-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const finishBtn = document.getElementById('finish-btn');
+    const feedbackBox = document.getElementById('feedback-box');
+    const timerDisplay = document.getElementById('timer-display');
+    const letters = ['A', 'B', 'C', 'D'];
+
+    function formatTime(seconds) {
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function startTimer() {
+        timerDisplay.innerText = formatTime(timeLeft);
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            timerDisplay.innerText = formatTime(timeLeft);
+            if(timeLeft <= 60) timerDisplay.classList.add('urgent');
+            if(timeLeft <= 0) {
+                clearInterval(timerInterval);
+                forceSubmitTest();
+            }
+        }, 1000);
+    }
+
+    function switchView(viewId) {
+        views.forEach(v => v.classList.remove('active'));
+        document.getElementById(viewId).classList.add('active');
+    }
+
+    function loadQuestion(index) {
+        if(index >= questions.length) return finishTest();
+
+        const q = questions[index];
+        passageEl.innerHTML = q.passage;
+        questionEl.innerHTML = q.question;
+        qCounterEl.innerText = `Question ${index + 1} of ${questions.length} (Attempt ${currentAttemptNum})`;
+        progressFill.style.width = `${((index) / questions.length) * 100}%`;
+        
+        directionDropdown.value = "";
+        directionDropdown.disabled = false;
+        selectedOptionIndex = null;
+        feedbackBox.style.display = 'none';
+        submitBtn.style.display = 'block';
+        nextBtn.style.display = 'none';
+        finishBtn.style.display = 'none';
+
+        questionStartTime = Date.now();
+
+        optionsListEl.innerHTML = '';
+        q.options.forEach((optText, i) => {
+            const li = document.createElement('li');
+            li.className = 'option-item';
+            li.onclick = () => selectOption(i);
+            li.innerHTML = `<div class="letter-circle">${letters[i]}</div><div class="option-content">${optText}</div>`;
+            optionsListEl.appendChild(li);
+        });
+    }
+
+    function selectOption(index) {
+        if(submitBtn.style.display === 'none') return;
+        selectedOptionIndex = index;
+        const items = document.querySelectorAll('.option-item');
+        items.forEach(item => item.classList.remove('selected'));
+        items[index].classList.add('selected');
+    }
+
+    function checkAnswer() {
+        const userDirection = directionDropdown.value;
+        const targetDirection = questions[currentQ].direction;
+
+        if (userDirection === "") {
+            alert("🚨 STOP! 🚨\nSelect Support/Weaken before looking at the numbers!");
+            return;
+        }
+        if (userDirection !== targetDirection) {
+            alert(`🚨 FATAL TRAP! 🚨\nQuestion asks to ${targetDirection}. Recalibrate immediately!`);
+            directionDropdown.value = "";
+            return;
+        }
+        if (selectedOptionIndex === null) {
+            alert("Select an option to proceed.");
+            return;
+        }
+
+        const timeTakenSeconds = Math.round((Date.now() - questionStartTime) / 1000);
+        const isCorrect = (selectedOptionIndex === questions[currentQ].correct);
+
+        currentAttemptData.push({
+            qNum: currentQ + 1,
+            direction: targetDirection,
+            answer: letters[selectedOptionIndex],
+            status: isCorrect ? "PASS" : "FAIL",
+            time: timeTakenSeconds
+        });
+
+        directionDropdown.disabled = true;
+        submitBtn.style.display = 'none';
+        
+        if (currentQ < questions.length - 1) {
+            nextBtn.style.display = 'block';
+        } else {
+            finishBtn.style.display = 'block';
+            progressFill.style.width = '100%';
+            clearInterval(timerInterval); 
+        }
+        
+        feedbackBox.style.display = 'block';
+        if (isCorrect) {
+            feedbackBox.className = 'feedback correct';
+            feedbackBox.innerHTML = `<strong>✅ CORRECT!</strong><div class="pathology">${questions[currentQ].pathology}</div>`;
+        } else {
+            feedbackBox.className = 'feedback incorrect';
+            feedbackBox.innerHTML = `<strong>❌ INCORRECT.</strong> The correct answer is <b>${letters[questions[currentQ].correct]}</b>.<div class="pathology">${questions[currentQ].pathology}</div>`;
+        }
+    }
+
+    function nextQuestion() {
+        currentQ++;
+        loadQuestion(currentQ);
+    }
+
+    function saveAndGenerateCode() {
+        const sessionRecord = {
+            attemptNum: currentAttemptNum,
+            timestamp: new Date().toLocaleString(),
+            data: currentAttemptData
+        };
+        
+        attemptHistory.push(sessionRecord);
+        localStorage.setItem('alina_day6_history', JSON.stringify(attemptHistory));
+        
+        const rawJson = JSON.stringify(attemptHistory);
+        const encodedData = btoa(unescape(encodeURIComponent(rawJson))); 
+        document.getElementById('submission-code').innerText = encodedData;
+    }
+
+    function finishTest() {
+        saveAndGenerateCode();
+        switchView('completion-view');
+    }
+
+    function forceSubmitTest() {
+        if (selectedOptionIndex === null && currentQ < questions.length) {
+            currentAttemptData.push({
+                qNum: currentQ + 1,
+                direction: questions[currentQ].direction,
+                answer: "BLANK",
+                status: "FAIL (TIME UP)",
+                time: Math.round((Date.now() - questionStartTime) / 1000)
+            });
+        }
+        document.getElementById('end-title').innerText = "⏰ TIME IS UP!";
+        document.getElementById('end-title').style.color = "var(--danger)";
+        document.getElementById('end-msg').innerText = "Copy the code for your teacher.";
+        saveAndGenerateCode();
+        switchView('completion-view');
+    }
+
+    function copyCode() {
+        const codeText = document.getElementById('submission-code').innerText;
+        navigator.clipboard.writeText(codeText).then(() => {
+            alert("✅ Secure code copied! Send to Teacher Portal.");
+        });
+    }
+
+    function openTeacherPortal() {
+        const pass = prompt("Enter Teacher Password (leave blank):");
+        if(pass !== null) switchView('teacher-view');
+    }
+
+    function returnToQuiz() {
+        switchView('quiz-view');
+    }
+
+    function clearStudentHistory() {
+        if(confirm("⚠️ WARNING: Are you sure you want to delete Alina's local attempt history for Day 6?")) {
+            localStorage.removeItem('alina_day6_history');
+            alert("Local history cleared. Next test will be Attempt 1.");
+            location.reload();
+        }
+    }
+
+    function decodeData() {
+        const inputCode = document.getElementById('teacher-code-input').value.trim();
+        const dashboard = document.getElementById('teacher-dashboard');
+        dashboard.innerHTML = ''; 
+
+        try {
+            const decodedJson = decodeURIComponent(escape(atob(inputCode)));
+            const historyArray = JSON.parse(decodedJson);
+            
+            if (!Array.isArray(historyArray)) throw new Error("Not an array");
+
+            historyArray.forEach(attempt => {
+                let htmlRows = '';
+                let totalTime = 0;
+                let correctCount = 0;
+
+                attempt.data.forEach(item => {
+                    totalTime += item.time;
+                    if(item.status === 'PASS') correctCount++;
+                    
+                    const statusClass = item.status === 'PASS' ? 'pass' : 'fail';
+                    htmlRows += `<tr>
+                        <td>${item.qNum}</td>
+                        <td>${item.direction}</td>
+                        <td>${item.answer}</td>
+                        <td class="${statusClass}">${item.status}</td>
+                        <td>${item.time}s</td>
+                    </tr>`;
+                });
+
+                const avgTime = attempt.data.length > 0 ? Math.round(totalTime / attempt.data.length) : 0;
+                const accuracy = attempt.data.length > 0 ? Math.round((correctCount / attempt.data.length) * 100) : 0;
+                
+                const isSuspect = attempt.attemptNum > 1 && avgTime < 10;
+                const headerClass = isSuspect ? 'attempt-header suspect' : 'attempt-header';
+                const warningMsg = isSuspect ? ` ⚠️ (Suspect: Avg time ${avgTime}s)` : '';
+
+                const blockHtml = `
+                    <div class="attempt-block">
+                        <div class="${headerClass}">
+                            <span>Attempt #${attempt.attemptNum} ${warningMsg}</span>
+                            <span>${attempt.timestamp}</span>
+                        </div>
+                        <div style="padding: 15px; background: #fafafa; display: flex; justify-content: space-between; font-weight: bold; border-bottom: 1px solid #d2d2d2;">
+                            <span>Score: ${correctCount} / ${attempt.data.length} (${accuracy}%)</span>
+                            <span>Active Time: ${Math.floor(totalTime/60)}m ${totalTime%60}s</span>
+                            <span>Avg Time/Question: ${avgTime}s</span>
+                        </div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Q#</th>
+                                    <th>Direction</th>
+                                    <th>Student Answer</th>
+                                    <th>Status</th>
+                                    <th>Time Spent (s)</th>
+                                </tr>
+                            </thead>
+                            <tbody>${htmlRows}</tbody>
+                        </table>
+                    </div>
+                `;
+                dashboard.innerHTML += blockHtml;
+            });
+            
+            dashboard.style.display = 'block';
+
+        } catch (e) {
+            alert("❌ Invalid Code! Ensure you copied the entire string.");
+            console.error(e);
+        }
+    }
+
+    loadQuestion(0);
+    startTimer();
+</script>
+</body>
+</html>
